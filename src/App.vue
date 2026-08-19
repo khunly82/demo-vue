@@ -1,30 +1,8 @@
 <script setup lang="ts">
-// EX 1.1
 
-import { computed, ref, type Ref } from 'vue';
-
-const nb = ref(5)
-
-const style = computed(() => {
-  if(nb.value < 3) {
-    return { color: 'red' }
-  } else if (nb.value < 5) {  
-    return { color: 'orange' }
-  } else if (nb.value < 8) {  
-    return { color: 'blue' }
-  } else {
-    return { color: 'green' }
-  }
-})
-
-const disabledMinus = computed(() => nb.value <= 0)
-const disabledPlus = computed(() => nb.value >= 10)
-
-function increase(value: number) {
-  nb.value += value
-}
-
-// EX 1.2
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
+import Counter from './components/Counter.vue';
+import TableRow from './components/TableRow.vue';
 
 const articles = ref([
     { nom: "Écouteurs sans fil", description: "Écouteurs bluetooth avec réduction de bruit", prix: 129.99, quantite: 0 },
@@ -34,9 +12,9 @@ const articles = ref([
     { nom: "Sac à dos", description: "Sac à dos imperméable pour ordinateur", prix: 45.00, quantite: 0 },
     { nom: "Lampe de bureau", description: "Lampe LED ajustable", prix: 34.99, quantite: 0 },
     { nom: "Souris ergonomique", description: "Souris sans fil ergonomique", prix: 59.99, quantite: 0 },
-    { nom: "Plante artificielle", description: "Plante décorative en pot", prix: 24.50, quantite: 0 },
+    { nom: "Plante artificielle", description: "Plante décorative en pot", prix: 24.50, quantite: 6 },
     { nom: "Chargeur portable", description: "Batterie externe 10000mAh", prix: 29.99, quantite: 0 },
-    { nom: "Support téléphone", description: "Support de bureau ajustable", prix: 19.99, quantite: 0 },
+    { nom: "Support téléphone", description: "Support de bureau ajustable", prix: 19.99, quantite: 3 },
     { nom: "Enceinte portable", description: "Mini enceinte bluetooth étanche", prix: 49.99, quantite: 0 },
     { nom: "Agenda 2025", description: "Agenda journalier format A5", prix: 22.50, quantite: 0 },
     { nom: "Tapis de souris", description: "Tapis de souris XXL avec repose-poignet", prix: 27.99, quantite: 0 },
@@ -49,8 +27,13 @@ const articles = ref([
     { nom: "Support tablette", description: "Support ajustable pour tablette", prix: 28.99, quantite: 0 }
 ]);
 
-function increaseQuantity(item: any, value: number) {
-  item.quantite += value
+
+onMounted(() => {})
+
+const counters = useTemplateRef('counter')
+
+function reset() {
+  counters.value?.forEach(c => c?.reset())
 }
 
 const totalQuantity = computed(() => articles.value.reduce((n, c) => n + c.quantite, 0))
@@ -61,53 +44,14 @@ const total = computed(() =>
   ratio() * articles.value.reduce((n, c) => n + c.prix * c.quantite, 0)
 )
 
-// EX 1.3
 
-const time = ref(0)
-const savedTimes = ref<number[]>([])
-
-const intervalId = ref<number|null>(null)
-
-let last = 0
-
-function formatTime(duration: number) {
-  const ms = (duration % 1000).toString().padStart(3, '0')
-  const s = (Math.floor(duration / 1000) % 60).toString().padStart(2, '0')
-  const m = Math.floor(duration / 60000).toString().padStart(2, '0')
-  return `${m}:${s}:${ms}`
-}
-
-function startHandler() {
-  if (intervalId.value) 
-    return
-  const startTime = Date.now()
-  intervalId.value = window.setInterval(() => {
-    time.value = Date.now() - startTime + last
-  })
-}
-
-function stopHandler() {
-  if(!intervalId.value)
-    return
-  window.clearInterval(intervalId.value)
-  intervalId.value = null
-  last = time.value
-}
-function saveHandler() {
-  savedTimes.value.push(time.value)
-}
-
-function deleteTime(idx: number) {
-  savedTimes.value.splice(idx, 1)
-} 
 
 </script>
 
 <template>
-  <p :style>{{ nb }}</p>
-  <button :disabled="disabledMinus" @click="increase(-1)">-</button>
-  <button :disabled="disabledPlus" @click="increase(1)">+</button>
-  <hr>
+  
+  <button @click="reset">Reset</button>
+
   <table>
     <thead>
       <tr>
@@ -115,20 +59,16 @@ function deleteTime(idx: number) {
         <th>Description</th>
         <th>Prix</th>
         <th>Quantite</th>
-        <th></th>
       </tr>
     </thead>
     <tbody>
-      <tr v-for="p in articles" :key="p.nom">
+      <TableRow v-for="p in articles" :key="p.nom">
         <td>{{ p.nom }}</td>
         <td>{{ p.description }}</td>
         <td>{{ p.prix }}</td>
-        <td>{{ p.quantite }}</td>
-        <td>
-          <button :disabled="p.quantite < 1" @click="increaseQuantity(p, -1)">-</button>
-          <button @click="increaseQuantity(p, 1)">+</button>
-        </td>
-      </tr>
+        <!-- <td><Counter :count="p.quantite" @count-change="nb => p.quantite = nb"/></td> -->
+        <td><Counter ref="counter" v-model:count="p.quantite"/></td>
+      </TableRow>
     </tbody>
   </table>
   <template v-if="totalQuantity">
@@ -136,30 +76,7 @@ function deleteTime(idx: number) {
     <p>Total: {{ total.toFixed(2) }}</p>
   </template>
 
-  <hr>
-
-  <p>{{ formatTime(time) }}</p>
-  <div>
-    <button :disabled="intervalId != null" @click="startHandler">start</button>
-    <button :disabled="!intervalId" @click="stopHandler">stop</button>
-    <button @click="saveHandler">save</button>
-  </div>
-  <div>
-    <table>
-      <thead>
-        <tr>
-          <th>Time</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="(t, i) in savedTimes" :key="i">
-          <td>{{ formatTime(t) }}</td>
-          <td><button @click="deleteTime(i)">Supprimer</button></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  
 </template>
 
 
